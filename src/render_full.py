@@ -392,12 +392,19 @@ def render_body_frame(fr):
     dd.text((TX + 305, 793), "P(0|1)", font=f(24, True), fill=GR)
     dd.text((TX, 860), "状态：", font=f(30), fill=GR)
     dd.text((TX + 95, 860), "已测量" if have[s] else "待取回", font=f(30), fill=(120, 220, 120) if have[s] else (255, 90, 90))
-    dd.text((TX, 940), "平台校准时间（北京时）", font=f(30), fill=GR)
-    dd.text((TX, 982), f"{ci['calibration_time']}", font=f(26, True), fill=FG)
-    dd.text((TX, 1035), "校准批次（北京日期）", font=f(30), fill=GR)
-    yy = 1080
-    for sd in (frame_sess[s] or [cal_days[0]]):
-        dd.text((TX, yy), sd, font=f(32), fill=FG); yy += 40
+    sds = frame_sess[s] or [cal_days[0]]
+    if len(sds) == 1:
+        dd.text((TX, 940), "平台校准时间（北京时）", font=f(30), fill=GR)
+        dd.text((TX, 982), f"{ci['calibration_time']}", font=f(26, True), fill=FG)
+        dd.text((TX, 1035), "校准批次（北京日期）", font=f(30), fill=GR)
+        dd.text((TX, 1080), sds[0], font=f(32), fill=FG)
+    else:
+        dd.text((TX, 940), "校准批次与平台校准时间（北京时）", font=f(28), fill=GR)
+        yy = 990
+        for sd in sds:
+            dd.text((TX, yy), f"批次 {sd}", font=f(28), fill=FG)
+            dd.text((TX, yy + 38), f"{chipinfo(sd)['calibration_time']}", font=f(24, True), fill=FG)
+            yy += 96
     # 帧号与任务编号
     dd.text((SX, 1810), f"原片第 {fr} 帧（0–{f1-1}）    本画面采样自原片第 {sf} 帧    每 {st} 帧取 1 帧" + ("" if len(frame_tids[s]) == TPF else "（本采样帧任务尚未取齐）"), font=f(32), fill=CY)
     ts = frame_tids[s]
