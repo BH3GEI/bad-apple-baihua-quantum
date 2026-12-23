@@ -75,7 +75,7 @@ for s in range(F):
         v = m["tasks"].get(str(k))
         ds.append(v["session"] if v and "session" in v else None)
     frame_tids.append(ts)
-    frame_sess.append([d for i, d in enumerate(ds) if d is not None and (i == 0 or d != ds[0])])
+    frame_sess.append(sorted({d for d in ds if d is not None}))
 
 def frame_err(s):
     if s in cal_cache:
@@ -177,7 +177,7 @@ def page_spec():
             f"白读成黑（制备 |1⟩ 测得 0）：约 8–9%（各批次校准中位数 {min(p01s):.1f}%–{max(p01s):.1f}%，均值 {np.mean(p01s):.1f}%）。",
             f"黑读成白（制备 |0⟩ 测得 1）：约 2%（各批次校准中位数 {min(p10s):.1f}%–{max(p10s):.1f}%，均值 {np.mean(p10s):.1f}%）。",
             "画面为未经校正的原始统计结果：未做读出误差校正，也未使用其他误差缓解方法。",
-            f"平台报告的单比特门保真度中位数为 {chipinfo(cal_days[0])['global_info']['single_qubit_gate_fidelity_median']*100:.1f}%（误差约 0.1%），叠加在以上误差之上。",
+            f"平台报告的单比特门保真度中位数为 {chipinfo(cal_days[0])['global_info']['single_qubit_gate_fidelity_median']*100:.1f}%（对应门误差约 0.1%，画面噪声以读出误差为主）。",
         ],
         "note": "本片为真机测量数据的可视化，不是量子加速算法，也不表示量子计算在该任务上更快。",
     }))
@@ -188,11 +188,12 @@ def page_spec():
             f"原片 {f1} 帧（30 帧/秒），每 {st} 帧取 1 帧，共 {F} 个采样帧（{30/st:g} 帧/秒）。",
             f"全片 {K} 个任务，按平台每日 1000 个任务的配额分批提交，另执行每日读出校准任务。",
             f"{first_sub} 首次提交，{last_sub} 提交最后一批，共 {n_sub_days} 个提交日（北京时间）。",
-            f"测量结果于 {first_done} 至 {last_done} 返回；从首次提交到最后一批结果返回历时 {n_span_days} 个自然日。",
-            "每日先做读出校准并选用误差最小的 128 个比特；若校准未及时返回，先沿用前一日校准选定的比特，误差值在该日校准任务返回后补记。",
+            f"测量结果于 {first_done} 至 {last_done} 返回；从首次提交到最后一批结果返回共跨越 {n_span_days} 个自然日（含首尾日）。",
+            "每日先做读出校准，从单比特门保真度 ≥0.99 的比特中按实测读出误差选出 128 个比特使用。",
+            "若当日校准未及时返回，先沿用最近一次已完成校准选定的比特；误差数值在该日校准任务返回后补记。",
             "全部原始计数数据、任务编号与代码随 GitHub 仓库公开。",
         ],
-        "note": "画面右下角圆点图为 Baihua 芯片物理比特布局，圆点灰度为该比特本帧测得 1 的比例。",
+        "note": "画面右上方的圆点图为 Baihua 芯片物理比特布局，圆点灰度为该比特本帧测得 1 的比例。",
     }))
     return pages
 
@@ -243,7 +244,7 @@ def render_bullets_page(idx, n, spec):
                 cur = ch
         lines_out.append(cur)
         for l in lines_out:
-            d.text((x0 + (0 if l.startswith(bullet) else int(bw) - 14), y), l, font=fb, fill=FG)
+            d.text((x0 + (0 if l.startswith(bullet) else int(round(bw))), y), l, font=fb, fill=FG)
             y += ln
         y += 34
     # 右侧示意图
@@ -317,9 +318,9 @@ d.text((40, 165), "超导量子芯片", font=f(48), fill=FG)
 d.text((40, 225), "真机测量采样", font=f(48), fill=FG)
 d.line([(40, 300), (590, 300)], fill=(50, 50, 60), width=2)
 left_lines = [
-    ("左：理论灰度", CY), ("= 像素亮度 p", CY), ("", FG),
-    ("右：真机灰度", ACC), ("= 测得 1 的比例", FG), ("（1024 次测量）", FG), ("", FG),
-    ("中下单色小图：", GR), ("1024 次中抽 1 次", GR), ("的单次测量值", GR), ("", FG),
+    ("理论灰度", CY), ("= 像素亮度 p", CY), ("", FG),
+    ("真机灰度", ACC), ("= 测得 1 的比例", FG), ("（1024 次测量）", FG), ("", FG),
+    ("下方小图：", GR), ("1024 次中抽 1 次", GR), ("的单次测量值", GR), ("", FG),
     ("1 像素 = 1 比特", FG), ("黑→|0⟩  白→|1⟩", FG), ("灰→叠加态", FG), ("θ=2arcsin√p", CY), ("", FG),
     ("仅单比特门", FG), ("无纠缠门", FG), ("无误差校正", FG), ("非量子加速算法", FG),
 ]
@@ -345,7 +346,7 @@ SW, SH = 320, 240; SX, SY = 640, 1180
 d.text((SX, 1125), "单次测量样本（1024 次中均匀抽取 1 次，取值 0 或 1）", font=f(32), fill=ACC)
 bx_lines = [
     "每个任务：128 个比特各编码 1 个像素，同一电路重复测量 1024 次",
-    "|0> → Ry(θ) → 测量；测得 1 的比例即该像素的灰度",
+    "|0⟩ → Ry(θ) → 测量；测得 1 的比例即该像素的灰度",
     "θ = 2·arcsin(√p)，P(1) = sin²(θ/2) = p",
     "未做读出误差校正；画面为 32×24 像素最近邻放大",
 ]
@@ -391,21 +392,22 @@ def render_body_frame(fr):
     dd.text((TX + 305, 793), "P(0|1)", font=f(24, True), fill=GR)
     dd.text((TX, 860), "状态：", font=f(30), fill=GR)
     dd.text((TX + 95, 860), "已测量" if have[s] else "待取回", font=f(30), fill=(120, 220, 120) if have[s] else (255, 90, 90))
-    dd.text((TX, 940), "平台校准时间", font=f(30), fill=GR)
+    dd.text((TX, 940), "平台校准时间（北京时）", font=f(30), fill=GR)
     dd.text((TX, 982), f"{ci['calibration_time']}", font=f(26, True), fill=FG)
-    dd.text((TX, 1035), "采样批次（北京日期）", font=f(30), fill=GR)
+    dd.text((TX, 1035), "校准批次（北京日期）", font=f(30), fill=GR)
     yy = 1080
     for sd in (frame_sess[s] or [cal_days[0]]):
         dd.text((TX, yy), sd, font=f(32), fill=FG); yy += 40
     # 帧号与任务编号
-    dd.text((SX, 1810), f"原片帧 {fr:04d} / {f1-1}    本画面采样自原片第 {sf:04d} 帧    每 {st} 帧取 1 帧" + ("" if len(frame_tids[s]) == TPF else "（本采样帧任务尚未取齐）"), font=f(32), fill=CY)
+    dd.text((SX, 1810), f"原片第 {fr} 帧（0–{f1-1}）    本画面采样自原片第 {sf} 帧    每 {st} 帧取 1 帧" + ("" if len(frame_tids[s]) == TPF else "（本采样帧任务尚未取齐）"), font=f(32), fill=CY)
     ts = frame_tids[s]
     for j, t in enumerate(ts[:6]):
         dd.text((2050 + (j % 3) * 390, 1185 + (j // 3) * 46), f"{t}", font=f(28, True), fill=FG)
-    bnote = "本帧属于单一采样批次" if len(frame_sess[s]) <= 1 else "本帧跨两个采样批次"
+    bnote = "本帧属于同一校准批次" if len(frame_sess[s]) <= 1 else "本帧跨两个校准批次"
     dd.text((2050, 1360), bnote, font=f(28), fill=GR)
     dd.text((2050, 1410), "误差值：各比特所属批次", font=f(26), fill=GR)
     dd.text((2050, 1445), "校准实测值的中位数", font=f(26), fill=GR)
+    dd.text((2050, 1520), "平台报告参数", font=f(24), fill=ACC)
     dd.text((2050, 1570), f"T1 中位 {gi['T1_median']:.1f} µs", font=f(28), fill=GR)
     dd.text((2050, 1610), f"T2 中位 {gi['T2_median']:.1f} µs", font=f(28), fill=GR)
     dd.text((2050, 1650), f"单比特门保真度中位 {gi['single_qubit_gate_fidelity_median']*100:.1f}%", font=f(28), fill=GR)
