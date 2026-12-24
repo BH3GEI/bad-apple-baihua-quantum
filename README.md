@@ -3,7 +3,7 @@
 在 Quafu 量子计算云平台的 Baihua 超导量子芯片上，逐像素制备叠加态并重复测量，用真机测量统计重建《Bad Apple!!》全片 32×24 画面。视频中的画面不是本地仿真，而是芯片真实测量结果；噪点主要来自真实的读出误差。
 
 - 开源数据与代码仓库：https://github.com/BH3GEI/bad-apple-baihua-quantum
-- B 站成片：（投稿后回填）
+- B 站成片：https://www.bilibili.com/video/BV1NoShzuEMB/
 
 ## 1. 怎么把量子比特变成画面（四点）
 
