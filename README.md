@@ -14,6 +14,12 @@
 
 补充说明：平台的 `correct` 参数固定为 False（见 `src/qf.py`），即平台侧同样不做读出误差校正。
 
+全片实测结果（全部 9858 个任务已完成并核对）：
+
+- 9858 个像素编码任务全部成功取回，无失败任务。北京时间 2026-12-13 07:43 首次提交，2026-12-25 00:28 提交最后一批，按北京时间提交日期计共 13 个提交日；测量结果于 2026-12-13 至 2026-12-25 全部返回（最后一批返回时间为北京时间 2026-12-25 05:38，从首次提交到最后一批返回共跨越 13 个自然日，含首尾日）。
+- 全部 1643 个采样帧（共 1643×768 个像素）的实测灰度与理论亮度的整体 Pearson 相关系数 r = 0.9953；逐帧 r 中位数为 0.9937（10% 分位 0.9732）。
+- 12 个校准批次（每批 2 个读出校准任务）工作比特的实测校准中位数区间：白读成黑 P(0|1) 为 8.105%–8.984%，黑读成白 P(1|0) 为 1.953%–2.246%。
+
 ## 2. 电路与数据解析
 
 每个任务为 128 个比特的电路（逻辑比特 i 编码 1 个像素）：
@@ -45,6 +51,7 @@ measure q[0] -> c[0];
   - 2026-12-18 批次只提交 150 个像素任务后平台暂停接收，剩余额度在后续日期补交。
   - 12-19、12-20、12-21、12-22 批次：当日校准任务在提交前 10 分钟内未返回，故先沿用最近一次已完成校准选出的 128 个工作比特提交；当日校准返回后，代码补记了当日校准实测的读出误差数值（`median_p1_given0_chosen` 等字段与 `p1_given0` / `p0_given1` 字典），但当日工作比特清单未更换（`sessions.<日期>.qubits_from` 记录了该批次直接沿用的比特清单来源批次）。
   - 2026-12-15 没有独立的 `session` 条目（当日的提交都属于 12-14 批次）。
+  - 2026-12-25 批次（最后 338 个任务）：当日校准在提交前 10 分钟内未返回，先沿用 2026-12-24 校准选出的比特提交（`qubits_from` 为 `2026-12-24`）；当日校准返回后已补记实测误差并清除挂起标记（`median_p1_given0_chosen` 2.05%、`median_p0_given1_chosen` 8.20%）。
 
 ## 4. 仓库与 Release 文件说明
 
@@ -59,9 +66,10 @@ measure q[0] -> c[0];
 | `task_table.csv` | 每个任务一行：task_index、quafu_tid、session_date_bj、pixel_start_global、sample_idx_first、status |
 | `phys_map.npz` | shape (9858, 128) int16：第 k 行第 j 列是任务 k 第 j 个逻辑比特对应的物理比特编号 |
 
-Release（采集完成后发布，`v1.0` 附件）：
+Release v1.0（已发布）：https://github.com/BH3GEI/bad-apple-baihua-quantum/releases/tag/v1.0
 
-- `quafu-baihua-raw.tar.gz`：全部任务的原始返回 `raw_<k>.json.gz`（含平台返回的 `count`、`transpiled`、`tid` 等字段）与逐任务整理结果 `t_<k>.npz`（`ones`、`sample`、`phys`）。解压到 `work/qf_full/` 目录。
+- `quafu-baihua-raw.tar.gz`（约 145.6 MB，19716 个文件）：全部 9858 个任务的原始返回 `raw_<k>.json.gz`（含平台返回的 `count`、`transpiled`、`tid` 等字段）与逐任务整理结果 `t_<k>.npz`（`ones`、`sample`、`phys`）。解压到 `work/qf_full/` 目录。
+  - SHA256：`f32af85e13fd7c8ba7faa92005501e6edecb837bce4eaa0dcde4e7da3e992ea4`
 - `frames_32x24.npy`（也在仓库 `data/` 中）：理论亮度矩阵，shape (6570, 24, 32) float16，值为 [0,1] 的亮度 p，由原作 6570 帧剪影图经 BOX 降采样得到，供对照使用。
 
 帧与任务的对应关系：第 s 个采样帧（对应原片第 `4s` 帧）的像素 i（行优先，`i = r*32 + c`）来自任务 `k = 6s + i//128` 的第 `j = i%128` 个逻辑比特，映射到的物理比特为 `phys_map[k][j]`，该像素的实测灰度为 `ones[s, i//32, i%32] / 1024`（`ones` 形状为 (1643, 24, 32)）。
@@ -86,6 +94,8 @@ python src/make_task_table.py --root . --out-dir data
 # 5) 独立核对：用原始计数重算并与 res.npz、task_table 对照，计算与理论亮度的相关系数
 python src/verify_data.py --data-dir data --raw-dir work/qf_full --theory data/frames_32x24.npy
 ```
+
+作者已对全部 9858 个任务运行上述全量核对，结果为 `ERRORS: 0`（`task_table.csv`、`phys_map.npz` 与 `meta.json`/逐任务 `phys` 一致；9858 个任务的原始计数重算与 `t_<k>.npz`、以及 1643 个采样帧与 `res.npz` 完全一致）。
 
 `verify_data.py` 只加 `--data-dir`（不加 `--raw-dir`）时也能做轻量核对：检查 `res.npz` 的维度与完整帧标记、每帧首任务编号与 `meta.json` 是否一致、任务表与 `meta.json` 是否一致。
 
